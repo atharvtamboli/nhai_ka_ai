@@ -1,0 +1,47 @@
+# Credentials and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.venv/
+venv/
+
+# Private inputs, intermediate data and outputs
+/data/
+/uploads/
+/artifacts/
+/exports/
+/storage/
+/scratch/
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Keep document inputs outside Git except approved test fixtures
+*.[pP][dD][fF]
+*.[dD][oO][cC][xX]
+*.[xX][lL][sS]*
+*.[dD][wW][gG]
+*.[dD][xX][fF]
+*.[zZ][iI][pP]
+!/tests/fixtures/**/*.[pP][dD][fF]
+!/tests/fixtures/**/*.[dD][oO][cC][xX]
+!/tests/fixtures/**/*.[xX][lL][sS]*
+
+# Tool caches and build outputs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.cache/
+node_modules/
+dist/
+coverage/
+.coverage
+playwright-report/
+test-results/
+.DS_Store
+Thumbs.db
