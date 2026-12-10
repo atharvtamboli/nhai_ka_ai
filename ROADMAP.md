@@ -15,11 +15,10 @@ P0 is the prototype's core path. P1 enriches the demo after the core path is sta
 
 The first rules should check for missing required schedule fields, invalid chainage ranges, overlapping ranges, gaps where continuous coverage is expected, conflicting segment bounds, carriageway width mismatch, shoulder width mismatch, bridge ID mismatch, culvert ID mismatch, inconsistent structure dimensions, missing structure entries, BOQ line extension errors, BOQ subtotal errors, duplicate BOQ lines and conflicting quantities across documents. Use fixture values and expert-reviewed applicability criteria before encoding any standards-derived threshold.
 
-## First implementation pull request
+## First milestone
 
-- Create synthetic schedule and drawing PDFs around km 24+500 with an expected carriageway width mismatch.
-- Implement the shared evidence and engineering record contracts, including an explicit state for ambiguous source data.
-- Read the width and chainage from both documents, compare them with a versioned Python rule, and return a finding that points to both source pages.
-- Test one matching pair, one mismatch and one missing or ambiguous value. Use the resulting response to wire up the review screen.
+Run the implemented [local width audit](README.md#run-the-width-audit-locally) to exercise this milestone.
+
+The demo reads the synthetic PDFs at km 24+500, compares their measurements with a versioned rule, displays both highlights, and records the review in SQLite. Tests cover matching, mismatching, missing and ambiguous values.
 
 Evaluate DeepDoc only after baseline parsing measurements identify a failure it could solve. Keep general drawing interpretation as a stretch goal. The first demo can use visible drawing annotations and tables.

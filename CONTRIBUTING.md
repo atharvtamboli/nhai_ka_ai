@@ -8,7 +8,18 @@ cd nhai_ka_ai
 git switch -c feat/dpr-width-check
 ```
 
-Read the [first implementation pull request](ROADMAP.md#first-implementation-pull-request) and the [data contracts](ARCHITECTURE.md#proposed-contracts). This blueprint predates the application scaffold. The foundation pull request should pin toolchain versions and document the local install, run and test commands for the actual scaffold.
+Read the [data contracts](ARCHITECTURE.md#proposed-contracts) and [run the local width audit](README.md#run-the-width-audit-locally). The first milestone uses the pinned Python 3.11 setup described there.
+
+## Test the width audit
+
+Run the following with the virtual environment active:
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The tests cover mismatching, matching, missing and ambiguous measurements, the exact highlight regions, and the persisted review history. To regenerate both synthetic PDFs, run `python scripts/make_fixtures.py`. The PDF generator contains the source values and the expected discrepancy.
 
 Start with a small fixture that has readable statements of the expected values, page references and comparison outcome. Keep synthetic and redistributable fixtures under `tests/fixtures/`. Put authorized private input files under `data/private/` for local runs and generated material under `artifacts/`.
 

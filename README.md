@@ -2,7 +2,31 @@
 
 MargDrishti AI is a proposed engineering review tool for National Highways Authority of India (NHAI) Detailed Project Reports (DPRs). A DPR package can describe the same road segment or structure across a narrative report, technical schedules, drawings and a Bill of Quantities (BOQ). Reviewers need to reconcile those sources and check the applicable engineering requirements before approving a finding.
 
-**Status** · This repository contains the initial blueprint. Implementation starts with the [roadmap](ROADMAP.md).
+**Status** · The first local milestone is available. The broader platform is described in the [roadmap](ROADMAP.md).
+
+## Run the width audit locally
+
+Use Python 3.11 from the repository root.
+
+On Windows PowerShell:
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m uvicorn app.main:app
+```
+
+On macOS or Linux:
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app
+```
+
+Open [the local audit](http://127.0.0.1:8000). The app reads the bundled schedule and drawing, compares their widths at km 24+500, and displays the highlighted measurements side by side. Select either image for the full-size highlight or use **Original PDF** to inspect the underlying document.
+
+Enter a reviewer name, select a decision, and enter a rationale. The decision history is saved in the local SQLite file at `data/reviews.sqlite3` and persists across restarts. The reviewer name is self-entered. This milestone uses a fixed, born-digital synthetic package and local PDFium extraction. The upstream adapters and authenticated review workflow are planned.
 
 ## What the prototype will demonstrate
 
@@ -27,4 +51,4 @@ A synthetic technical schedule lists a carriageway width of **7.0 m** at **km 24
 | [Implementation roadmap](ROADMAP.md) | Phases 0–5, priorities, acceptance criteria and demo sequence |
 | [Contributing](CONTRIBUTING.md) | How to start development and work with test data |
 
-The first development milestone is a local audit of a synthetic schedule and drawing with one seeded mismatch, two clickable evidence regions, and a recorded reviewer decision.
+See [Contributing](CONTRIBUTING.md#test-the-width-audit) for test and fixture-generation commands.

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DPR width audit · MargDrishti AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/audit.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <div class="container brand">
+      <strong>MargDrishti AI</strong>
+      <span>Synthetic DPR demo</span>
+    </div>
+  </header>
+  <main class="container">
+    <section aria-labelledby="finding">
+      <p class="context">Main carriageway · km {{ audit.chainage }}</p>
+      {% if audit.status == 'fail' %}
+        <h1 id="finding">Carriageway width mismatch</h1>
+        <p class="summary">
+          The technical schedule lists <strong>{{ audit.evidence.schedule.raw_value }}</strong>
+          and the design drawing shows <strong>{{ audit.evidence.drawing.raw_value }}</strong>.
+          The two measurements differ by <strong>{{ audit.difference_m }} m</strong>.
+        </p>
+      {% elif audit.status == 'pass' %}
+        <h1 id="finding">Carriageway widths agree</h1>
+        <p class="summary">Both documents show <strong>{{ audit.evidence.schedule.raw_value }}</strong>.</p>
+      {% else %}
+        <h1 id="finding">Carriageway width comparison inconclusive</h1>
+        <p class="summary">The comparison requires one unambiguous width measurement from each PDF.</p>
+      {% endif %}
+    </section>
+
+    <section class="section" aria-labelledby="evidence">
+      <h2 id="evidence">Source evidence</h2>
+      <div class="sources">
+        {% for source, label in labels.items() %}
+          {% set reading = audit.evidence.get(source) %}
+          <article class="source">
+            <div class="source-header">
+              <div>
+                <h3>{{ label }}</h3>
+                {% if reading %}
+                  <p>Page {{ reading.page }} · {{ reading.raw_value }}</p>
+                {% endif %}
+              </div>
+              <a href="{{ url_for('original', source=source) }}"
+                 aria-label="Open original {{ label | lower }} PDF">Original PDF</a>
+            </div>
+            {% if reading %}
+              {% set preview = url_for('highlight', source=source) %}
+              <a class="preview" href="{{ preview }}"
+                 aria-label="Open highlighted {{ label | lower }}">
+                <img src="{{ preview }}"
+                     alt="{{ label }}, page {{ reading.page }}, with {{ reading.raw_value }} highlighted">
+              </a>
+            {% else %}
+              <p class="no-evidence">No unambiguous measurement at km {{ audit.chainage }}.</p>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% if audit.status == 'fail' %}
+      <section class="section" id="review" aria-labelledby="review-title">
+        <h2 id="review-title">Reviewer decision</h2>
+        <div class="review-grid">
+          <form action="{{ url_for('submit_review', audit_id=audit.id) }}" method="post">
+            <label for="reviewer">Reviewer name</label>
+            <input id="reviewer" name="reviewer" maxlength="80" required>
+            <label for="decision">Decision</label>
+            <select id="decision" name="decision" required>
+              <option value="">Select a decision</option>
+              {% for value, label in decisions.items() %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+            <label for="rationale">Rationale</label>
+            <textarea id="rationale" name="rationale" rows="3" maxlength="1000" required></textarea>
+            <button type="submit">Save decision</button>
+          </form>
+          <div class="history">
+            <h3>Decision history</h3>
+            {% if history %}
+              <ol>
+                {% for event in history %}
+                  <li>
+                    <strong>{{ decisions[event.decision] }}</strong>
+                    <p class="recorded">
+                      {{ event.reviewer }} ·
+                      <time datetime="{{ event.recorded_at }}">{{ event.recorded_at[:10] }}
+                        {{ event.recorded_at[11:19] }} UTC</time>
+                    </p>
+                    <p class="rationale">{{ event.rationale }}</p>
+                  </li>
+                {% endfor %}
+              </ol>
+            {% else %}
+              <p class="recorded">No decisions recorded.</p>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    {% endif %}
+  </main>
+</body>
+</html>
