@@ -18,3 +18,20 @@ Install `requirements.txt` to run the checks and review UI. Install `requirement
 Use an approved RAGFlow instance with a dataset configured for DeepDoc. Upload and parse the PDF there ahead of time. Supply its `ragflow_document` ID to the extract endpoint to allow fallback when Docling yields no usable rows. The app only retrieves data from the configured service and verifies it matches the uploaded bytes. For local Ollama, pass `use_langextract=true` to allow grounding when table extraction yields no usable rows.
 
 Set `DPR_CORPUS_PATH` to a local JSON corpus of authorized clauses. Follow the shape of [the fictional demo corpus](app/demo/corpus.json). Supply `applicable_on` and an exact `regulatory_scope` on the audit request. Match source editions and applicability during corpus curation. Regulatory context supports review, while the 15 rule decisions come from input comparisons and explicit tolerances.
+
+## Run the live synthetic audit
+
+1. Start Ollama at `127.0.0.1:11434` and run `ollama pull qwen2.5:1.5b`. Pull `nomic-embed-text` on the Ollama instance used by RAGFlow if you want to keep embeddings local.
+2. Start RAGFlow using its [Docker Compose setup](https://ragflow.io/docs/). Use the `v1.1.0` release and a private dataset with the General parser and DeepDoc PDF extraction. Set the dataset's embedding model to `nomic-embed-text` or another configured model. For a shared Compose network, the Ollama provider URL is typically `http://ollama:11434`. Create a RAGFlow API key and copy the dataset ID.
+3. Install both sets of dependencies and run the check. This PowerShell example uses a RAGFlow HTTP endpoint published on the same machine. Use `export` to set the same environment variables on macOS or Linux.
+
+   ```powershell
+   python -m pip install -r requirements-dev.txt -r requirements-extraction.txt
+   $env:DPR_OLLAMA_MODEL = 'qwen2.5:1.5b'
+   $env:DPR_RAGFLOW_URL = 'http://127.0.0.1:9388'
+   $env:DPR_RAGFLOW_DATASET = '<private synthetic dataset ID>'
+   $env:DPR_RAGFLOW_TOKEN = '<RAGFlow API key>'
+   python -m scripts.live_audit
+   ```
+
+The command generates seven synthetic PDFs and uploads the scanned schedule to the configured dataset. It sends the other PDFs through the app's extraction API, verifies every extracted row, checks all 15 rules and the current synthetic clause, then reopens the audit and records a simulated reviewer decision. The report and both highlighted width sources go under `data/live/runs/`. Use a dataset dedicated to synthetic tests, since each run adds a document.

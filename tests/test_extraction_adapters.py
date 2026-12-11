@@ -43,7 +43,8 @@ def test_extract_route_quarantines_partially_mapped_tables(tmp_path, monkeypatch
         assert "alignment" in report["issues"][0]
 
 
-def test_deepdoc_fallback_checks_document_identity_and_maps_chunk():
+@pytest.mark.parametrize("id_field", ["id", "chunk_id"])
+def test_deepdoc_fallback_checks_document_identity_and_maps_chunk(id_field):
     html = "<table>" + "".join("<tr>" + "".join(f"<td>{v}</td>" for v in row) + "</tr>"
                                for row in ROWS) + "</table>"
 
@@ -52,7 +53,7 @@ def test_deepdoc_fallback_checks_document_identity_and_maps_chunk():
         if request.url.path.endswith("/chunks"):
             assert request.url.params["page"] == "1"
             return httpx.Response(200, json={"code": 0, "data": {"total": 1, "chunks": [
-                {"id": "99", "content": html, "positions": [[2, 10, 100, 20, 40]]}
+                {id_field: "99", "content": html, "positions": [[2, 10, 100, 20, 40]]}
             ]}})
         assert request.url.path == "/api/v1/datasets/22/documents/33"
         return httpx.Response(200, content=PDF)

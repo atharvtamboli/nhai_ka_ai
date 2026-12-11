@@ -41,6 +41,8 @@ For your own normalized package, use the OpenAPI UI at [the local API docs](http
 
 The single-worker local app saves package reports and review decisions in `data/reviews-packages.sqlite3`. Reviewer identity is self-entered. See [Upstream integrations](INTEGRATIONS.md) for optional providers and corpus setup.
 
+Run the [live synthetic audit](INTEGRATIONS.md#run-the-live-synthetic-audit) to exercise PDF extraction, all 15 checks, the two width highlights, and the review workflow together.
+
 ## What the prototype will demonstrate
 
 1. Ingest a DPR package and extract technical schedule rows, BOQ line items, and visible annotations from PDF drawings.

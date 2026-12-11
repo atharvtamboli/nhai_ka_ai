@@ -54,9 +54,12 @@ def deepdoc_blocks(client: httpx.Client, dataset: str, document: str, data: byte
             raise ValueError("Unexpected RAGFlow chunks response.")
         chunks = result["chunks"]
         for chunk in chunks:
-            if chunk["id"] in seen:
+            chunk_id = chunk.get("chunk_id", chunk.get("id"))
+            if not isinstance(chunk_id, str) or not chunk_id:
+                raise ValueError("RAGFlow returned a chunk without an identifier.")
+            if chunk_id in seen:
                 raise ValueError("RAGFlow returned duplicate chunks across pages.")
-            seen.add(chunk["id"])
+            seen.add(chunk_id)
             if chunk.get("available") is False:
                 continue
             content = chunk.get("content", "")
