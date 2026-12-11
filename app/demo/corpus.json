@@ -1,0 +1,42 @@
+{
+  "name": "Fictional engineering review procedure",
+  "clauses": [
+    {
+      "clause_id": "DEMO-WIDTH",
+      "version": "1",
+      "scope": "synthetic-demo",
+      "effective_from": "2025-01-01",
+      "supersedes": [],
+      "rule_ids": [
+        "DPR-06"
+      ],
+      "title": "Carriageway width checks (synthetic)",
+      "source": {
+        "document": "Synthetic width procedure",
+        "page": 1,
+        "text": "Record carriageway width measurements from both sources."
+      }
+    },
+    {
+      "clause_id": "DEMO-WIDTH",
+      "version": "2",
+      "scope": "synthetic-demo",
+      "effective_from": "2026-01-01",
+      "supersedes": [
+        [
+          "DEMO-WIDTH",
+          "1"
+        ]
+      ],
+      "rule_ids": [
+        "DPR-06"
+      ],
+      "title": "Carriageway width checks (synthetic)",
+      "source": {
+        "document": "Synthetic width procedure",
+        "page": 2,
+        "text": "Compare the carriageway width in the technical schedule against the drawing at the same segment."
+      }
+    }
+  ]
+}

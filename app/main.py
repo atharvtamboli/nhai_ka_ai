@@ -1,4 +1,4 @@
-"""Local browser workflow for the first DPR audit milestone."""
+"""Local browser workflows and API for DPR audits."""
 
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.audit import Source, audit_package
+from app.package_routes import package_router
 from app.review import DECISION_LABELS, ReviewDecision, initialize, record_review, review_history
 
 APP_DIR = Path(__file__).resolve().parent
@@ -76,6 +77,7 @@ def create_app(
         record_review(db_path, audit_id, review)
         return RedirectResponse("/#review", status_code=303)
 
+    application.include_router(package_router(templates, db_path))
     return application
 
 

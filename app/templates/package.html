@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DPR package audit · MargDrishti AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/audit.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <div class="container brand">
+      <strong>MargDrishti AI</strong><span>DPR package audit</span>
+    </div>
+  </header>
+  <main class="container">
+    <p class="context"><a href="{{ url_for('index') }}">Width audit</a></p>
+    {% if report %}
+      <h1>{{ report.package }}</h1>
+      <p class="summary">Review status · {{ decisions.get(report.status, "Pending review") }}</p>
+      <p class="summary"><a href="{{ url_for('read_audit', run_id=report.id) }}">Audit JSON</a></p>
+      <section class="section" aria-labelledby="checks">
+        <h2 id="checks">Validation results</h2>
+        {% for rule in rules %}
+          {% set rows = results[rule.id] %}
+          {% set failures = rows | selectattr("status", "equalto", "fail") | list | length %}
+          {% set unknown = rows | selectattr("status", "equalto", "inconclusive") | list | length %}
+          <details class="source rule-result">
+            <summary>{{ rule.title }} · {{ failures }} failed · {{ unknown }} inconclusive</summary>
+            <ul>
+              {% for row in rows %}
+                <li>
+                  <strong>{{ row.status | replace("_", " ") | capitalize }}</strong>
+                  {% if row.key %} · {{ row.key | join(" / ") }}{% endif %} · {{ row.message }}
+                  {% for ref in row.evidence %}
+                    <div class="recorded">{{ ref.document }}{% if ref.page %} · p. {{ ref.page }}{% endif %}{% if ref.text %} · {{ ref.text }}{% endif %}</div>
+                  {% endfor %}
+                </li>
+              {% endfor %}
+            </ul>
+            {% for context in report.regulatory_context.get(rule.id, []) %}
+              <p class="recorded">Context · {{ context.title }} · version {{ context.version }} · p. {{ context.source.page }}</p>
+              <blockquote>{{ context.quote }}</blockquote>
+            {% endfor %}
+          </details>
+        {% endfor %}
+      </section>
+      <section class="section" aria-labelledby="review-title">
+        <h2 id="review-title">Reviewer decision</h2>
+        {% if report.review %}
+          <div class="history">
+            <strong>{{ decisions[report.status] }}</strong>
+            <p class="recorded">{{ report.review.reviewer }} · {{ report.review.recorded_at }}</p>
+            <p class="rationale">{{ report.review.rationale }}</p>
+          </div>
+        {% else %}
+          <form action="{{ url_for('package_review', run_id=report.id) }}" method="post">
+            <label for="reviewer">Reviewer name</label>
+            <input id="reviewer" name="reviewer" maxlength="80" required>
+            <label for="decision">Decision</label>
+            <select id="decision" name="decision" required>
+              <option value="">Select a decision</option>
+              {% for value, label in decisions.items() %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+            <label for="rationale">Rationale</label>
+            <textarea id="rationale" name="rationale" rows="3" maxlength="1000" required></textarea>
+            <button>Save decision</button>
+          </form>
+        {% endif %}
+      </section>
+    {% else %}
+      <h1>Audit a DPR package</h1>
+      <p class="summary">Run 15 checks against the synthetic schedule, drawing, structure and BOQ records.</p>
+      <form class="section" action="{{ url_for('demo') }}" method="post">
+        <button>Run synthetic package</button>
+      </form>
+    {% endif %}
+  </main>
+</body>
+</html>

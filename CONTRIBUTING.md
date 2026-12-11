@@ -21,6 +21,8 @@ python -m pytest -q
 
 The tests cover mismatching, matching, missing and ambiguous measurements, the exact highlight regions, and the persisted review history. To regenerate both synthetic PDFs, run `python scripts/make_fixtures.py`. The PDF generator contains the source values and the expected discrepancy.
 
+Package tests cover all 15 rules against matching and mismatching fixtures, saved reviews, clause versioning, and adapter contracts. To run the PDF integration tests, install `requirements-extraction.txt` alongside the test requirements and set `DPR_TEST_DOCLING=1` before running pytest. Docling needs its model artifacts. The Ollama and RAGFlow tests simulate the service responses locally.
+
 Start with a small fixture that has readable statements of the expected values, page references and comparison outcome. Keep synthetic and redistributable fixtures under `tests/fixtures/`. Put authorized private input files under `data/private/` for local runs and generated material under `artifacts/`.
 
 ## Working conventions

@@ -1,0 +1,252 @@
+{
+  "name": "Synthetic corridor package",
+  "continuous_alignments": [
+    "Main"
+  ],
+  "applicable_on": "2026-10-01",
+  "regulatory_scope": "synthetic-demo",
+  "schedule": [
+    {
+      "alignment": "Main",
+      "segment_id": "S1",
+      "start_m": "24+000",
+      "end_m": "24+600",
+      "carriageway_m": "7.0",
+      "shoulder_m": "2.0",
+      "evidence": [
+        {
+          "document": "Synthetic technical schedule",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "alignment": "Main",
+      "segment_id": "S2",
+      "start_m": "24+500",
+      "end_m": "24+900",
+      "carriageway_m": "7",
+      "shoulder_m": "2",
+      "evidence": [
+        {
+          "document": "Synthetic technical schedule",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "alignment": "Main",
+      "segment_id": "S3",
+      "start_m": "25+000",
+      "end_m": "25+300",
+      "carriageway_m": "7",
+      "shoulder_m": null,
+      "evidence": [
+        {
+          "document": "Synthetic technical schedule",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "alignment": "Spur",
+      "segment_id": "S4",
+      "start_m": "25+600",
+      "end_m": "25+500",
+      "carriageway_m": "7",
+      "shoulder_m": "2",
+      "evidence": [
+        {
+          "document": "Synthetic technical schedule",
+          "page": 1
+        }
+      ]
+    }
+  ],
+  "drawing": [
+    {
+      "alignment": "Main",
+      "segment_id": "S1",
+      "start_m": "24+000",
+      "end_m": "24+550",
+      "carriageway_m": "7.5",
+      "shoulder_m": "2.5",
+      "evidence": [
+        {
+          "document": "Synthetic design drawing",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "alignment": "Main",
+      "segment_id": "S2",
+      "start_m": "24+500",
+      "end_m": "24+900",
+      "carriageway_m": "7",
+      "shoulder_m": "2",
+      "evidence": [
+        {
+          "document": "Synthetic design drawing",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "alignment": "Main",
+      "segment_id": "S3",
+      "start_m": "25+000",
+      "end_m": "25+300",
+      "carriageway_m": "7",
+      "shoulder_m": "2",
+      "evidence": [
+        {
+          "document": "Synthetic design drawing",
+          "page": 1
+        }
+      ]
+    }
+  ],
+  "scheduled_structures": [
+    {
+      "alignment": "Main",
+      "location_id": "L1",
+      "kind": "bridge",
+      "structure_id": "BR-01",
+      "length_m": "20",
+      "evidence": [
+        {
+          "document": "Synthetic structure schedule",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "alignment": "Main",
+      "location_id": "L2",
+      "kind": "culvert",
+      "structure_id": "CU-01",
+      "length_m": "10",
+      "evidence": [
+        {
+          "document": "Synthetic structure schedule",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "alignment": "Main",
+      "location_id": "L3",
+      "kind": "culvert",
+      "structure_id": "CU-03",
+      "length_m": "10",
+      "evidence": [
+        {
+          "document": "Synthetic structure schedule",
+          "page": 1
+        }
+      ]
+    }
+  ],
+  "drawn_structures": [
+    {
+      "alignment": "Main",
+      "location_id": "L1",
+      "kind": "bridge",
+      "structure_id": "BR-02",
+      "length_m": "22",
+      "evidence": [
+        {
+          "document": "Synthetic structures drawing",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "alignment": "Main",
+      "location_id": "L2",
+      "kind": "culvert",
+      "structure_id": "CU-02",
+      "length_m": "10",
+      "evidence": [
+        {
+          "document": "Synthetic structures drawing",
+          "page": 1
+        }
+      ]
+    }
+  ],
+  "boq_lines": [
+    {
+      "section": "Earthwork",
+      "line_id": "1",
+      "item_code": "E1",
+      "unit": "m3",
+      "quantity": "10",
+      "rate": "9",
+      "amount": "95",
+      "evidence": [
+        {
+          "document": "Synthetic BOQ",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "section": "Drainage",
+      "line_id": "1",
+      "item_code": "D1",
+      "unit": "m3",
+      "quantity": "2",
+      "rate": "4",
+      "amount": "8",
+      "evidence": [
+        {
+          "document": "Synthetic BOQ",
+          "page": 1
+        }
+      ]
+    },
+    {
+      "section": "Drainage",
+      "line_id": "1",
+      "item_code": "D1",
+      "unit": "m3",
+      "quantity": "2",
+      "rate": "4",
+      "amount": "8",
+      "evidence": [
+        {
+          "document": "Synthetic BOQ",
+          "page": 1
+        }
+      ]
+    }
+  ],
+  "boq_subtotals": [
+    {
+      "section": "Earthwork",
+      "amount": "98",
+      "evidence": [
+        {
+          "document": "Synthetic BOQ",
+          "page": 1
+        }
+      ]
+    }
+  ],
+  "reported_quantities": [
+    {
+      "section": "Earthwork",
+      "item_code": "E1",
+      "quantity": "11",
+      "unit": "m3",
+      "evidence": [
+        {
+          "document": "Synthetic quantity report",
+          "page": 1
+        }
+      ]
+    }
+  ]
+}

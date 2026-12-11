@@ -11,9 +11,9 @@ P0 is the prototype's core path. P1 enriches the demo after the core path is sta
 | 4. Reviewer workspace and exports | P0 for core workflow | Connect package upload, extraction status, findings with PDF evidence, reviewer decisions and report export. Start the review screen during Phase 2 so the core flow can ship independently of Phase 3. | A reviewer can open the evidence, record a decision, and export a PDF and Excel report that agree with the approved audit snapshot. Review history records the actor, time and rationale. |
 | 5. Evaluation and demo | P0 | Score labeled fixtures and available authorized samples. Prepare the concept note, architecture, approved example reports and a recorded demo. | Report field-level extraction accuracy, finding precision and recall, citation correctness where enabled, and runtime per package. Include corpus size, fixture coverage and known failure cases. |
 
-## Rule backlog
+## Implemented rule coverage
 
-The first rules should check for missing required schedule fields, invalid chainage ranges, overlapping ranges, gaps where continuous coverage is expected, conflicting segment bounds, carriageway width mismatch, shoulder width mismatch, bridge ID mismatch, culvert ID mismatch, inconsistent structure dimensions, missing structure entries, BOQ line extension errors, BOQ subtotal errors, duplicate BOQ lines and conflicting quantities across documents. Use fixture values and expert-reviewed applicability criteria before encoding any standards-derived threshold.
+The package audit checks for missing required schedule fields, invalid chainage ranges, overlapping ranges, gaps where continuous coverage is expected, conflicting segment bounds, carriageway width mismatch, shoulder width mismatch, bridge ID mismatch, culvert ID mismatch, inconsistent structure dimensions, missing structure entries, BOQ line extension errors, BOQ subtotal errors, duplicate BOQ lines and conflicting quantities across documents. Use fixture values and expert-reviewed applicability criteria before encoding any standards-derived threshold.
 
 ## First milestone
 
@@ -21,4 +21,4 @@ Run the implemented [local width audit](README.md#run-the-width-audit-locally) t
 
 The demo reads the synthetic PDFs at km 24+500, compares their measurements with a versioned rule, displays both highlights, and records the review in SQLite. Tests cover matching, mismatching, missing and ambiguous values.
 
-Evaluate DeepDoc only after baseline parsing measurements identify a failure it could solve. Keep general drawing interpretation as a stretch goal. The first demo can use visible drawing annotations and tables.
+The package API can use configured DeepDoc output when Docling produces no usable rows. Keep general drawing interpretation as a stretch goal. The first demo can use visible drawing annotations and tables.

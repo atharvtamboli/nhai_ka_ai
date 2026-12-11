@@ -2,7 +2,7 @@
 
 MargDrishti AI is a proposed engineering review tool for National Highways Authority of India (NHAI) Detailed Project Reports (DPRs). A DPR package can describe the same road segment or structure across a narrative report, technical schedules, drawings and a Bill of Quantities (BOQ). Reviewers need to reconcile those sources and check the applicable engineering requirements before approving a finding.
 
-**Status** · The first local milestone is available. The broader platform is described in the [roadmap](ROADMAP.md).
+**Status** · The local width demo and 15-rule package audit are available. The broader platform is described in the [roadmap](ROADMAP.md).
 
 ## Run the width audit locally
 
@@ -26,7 +26,20 @@ python3.11 -m venv .venv
 
 Open [the local audit](http://127.0.0.1:8000). The app reads the bundled schedule and drawing, compares their widths at km 24+500, and displays the highlighted measurements side by side. Select either image for the full-size highlight or use **Original PDF** to inspect the underlying document.
 
-Enter a reviewer name, select a decision, and enter a rationale. The decision history is saved in the local SQLite file at `data/reviews.sqlite3` and persists across restarts. The reviewer name is self-entered. This milestone uses a fixed, born-digital synthetic package and local PDFium extraction. The upstream adapters and authenticated review workflow are planned.
+Enter a reviewer name, select a decision, and enter a rationale. The decision history is saved in the local SQLite file at `data/reviews.sqlite3` and persists across restarts. The reviewer name is self-entered. This milestone uses a fixed, born-digital synthetic package and local PDFium extraction. The package audit has its own review workflow and extraction API.
+
+## Run the 15-rule package audit
+
+Start the same app and open [Package audit](http://127.0.0.1:8000/package-audit). Run the synthetic package, expand the checks, and record a reviewer decision. Reopen the same report URL after a restart to see the decision. The fictional regulatory context demonstrates supersession without supplying real engineering requirements.
+
+For your own normalized package, use the OpenAPI UI at [the local API docs](http://127.0.0.1:8000/docs).
+
+- Submit a package to `POST /api/audits`. Use [the demo package](app/demo/package.json) as a schema example.
+- Read the results and review at `GET /api/audits/{run_id}` and `POST /api/audits/{run_id}/review`. The HTML view is at `/package-audit/{run_id}`.
+- Install the optional extraction requirements and upload a PDF to `POST /api/extract/{kind}` as multipart field `pdf`. Use canonical model field names as table headers, such as `alignment`, `segment_id`, `start_m`, `end_m`, `carriageway_m` and `shoulder_m`. BOQ inputs are in INR. Lengths and widths are in metres. Quantities must use the same unit in both records. Review the candidate rows and evidence before assembling the package. A table with rejected rows returns a null package field, retaining its candidate rows for correction.
+- Treat `null` as an unavailable input and `[]` as a supplied, empty input. Mark continuous alignments explicitly. The default comparison tolerance is zero and can be set by the package owner.
+
+The single-worker local app saves package reports and review decisions in `data/reviews-packages.sqlite3`. Reviewer identity is self-entered. See [Upstream integrations](INTEGRATIONS.md) for optional providers and corpus setup.
 
 ## What the prototype will demonstrate
 
@@ -47,7 +60,7 @@ A synthetic technical schedule lists a carriageway width of **7.0 m** at **km 24
 | Document | What it covers |
 | --- | --- |
 | [Architecture](ARCHITECTURE.md) | Pipeline, data contracts, reviewer workflow and proposed stack |
-| [Upstream integrations](INTEGRATIONS.md) | Six candidate repositories, reuse strategy and verification gates |
+| [Upstream integrations](INTEGRATIONS.md) | Six upstream components and provider setup |
 | [Implementation roadmap](ROADMAP.md) | Phases 0–5, priorities, acceptance criteria and demo sequence |
 | [Contributing](CONTRIBUTING.md) | How to start development and work with test data |
 

@@ -112,3 +112,7 @@ button:hover { background: #123f36; }
   .sources, .review-grid { grid-template-columns: minmax(0, 1fr); }
   main { padding-top: 1.35rem; }
 }
+
+.brand a { color: inherit; }
+.rule-result { margin-bottom: .5rem; padding: .7rem; }
+.rule-result summary { cursor: pointer; }
