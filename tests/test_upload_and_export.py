@@ -192,12 +192,31 @@ def test_upload_guards(client):
 
 
 def test_drafts_survive_a_restart(tmp_path, monkeypatch):
-    monkeypatch.setattr("app.package_routes.docling_blocks", fake_docling)
+    monkeypatch.setattr("app.package_routes.docling_blocks", no_docling)
+    files = {"schedule": table_pdf([SCHEDULE_COLUMNS, *SCHEDULE_ROWS]),
+             "drawing": table_pdf([SCHEDULE_COLUMNS, *DRAWING_ROWS], title="Drawing register")}
     with TestClient(create_app(db_path=tmp_path / "review.db"), base_url=BASE_URL) as client:
-        draft_url = upload(client, PACKAGE).headers["location"]
+        draft_url = upload(client, files).headers["location"]
+        draft_id = draft_url.rsplit("/", 1)[-1]
+        run_url = audit(client, draft_url, list(files)).headers["location"]
     with TestClient(create_app(db_path=tmp_path / "review.db"), base_url=BASE_URL) as client:
         assert "S1" in client.get(draft_url).text
-        assert audit(client, draft_url).status_code == 303
+        assert audit(client, draft_url).headers["location"] == run_url
+        run_id = run_url.rsplit("/", 1)[-1]
+        page = client.get(run_url)
+        report = client.get(f"/api/audits/{run_id}").json()
+        failure_index, failure = next((i, item) for i, item in enumerate(report["findings"])
+                                      if item["rule_id"] == "DPR-06" and item["status"] == "fail")
+        for kind, data in files.items():
+            source_url = f"/api/drafts/{draft_id}/sources/{kind}.pdf"
+            assert f"{source_url}#page=1" in page.text
+            source = client.get(source_url)
+            assert source.content == data and source.headers["content-type"] == "application/pdf"
+            index = next(i for i, ref in enumerate(failure["evidence"]) if ref["document"].startswith(f"{kind}.pdf"))
+            highlight_url = f"/api/audits/{run_id}/highlights/{failure_index}/{index}.png"
+            assert highlight_url in page.text
+            assert client.get(highlight_url).content.startswith(b"\x89PNG")
+        assert client.get(f"/api/drafts/{draft_id}/sources/boq_lines.pdf").status_code == 404
 
 
 def pdf_text(data):

@@ -21,15 +21,26 @@ def _connect(db_path: Path) -> sqlite3.Connection:
         )
         """
     )
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS package_draft_sources (
+            draft_id TEXT NOT NULL REFERENCES package_drafts(id),
+            kind TEXT NOT NULL,
+            pdf BLOB NOT NULL,
+            PRIMARY KEY (draft_id, kind)
+        )
+    """)
+    db.execute("CREATE INDEX IF NOT EXISTS package_drafts_run_id ON package_drafts (run_id)")
     return db
 
 
-def save(db_path: Path, payload: dict) -> str:
+def save(db_path: Path, payload: dict, sources: dict[str, bytes]) -> str:
     draft_id = uuid4().hex
     created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with closing(_connect(db_path)) as db, db:
         db.execute("INSERT INTO package_drafts (id, created_at, payload) VALUES (?, ?, ?)",
                    (draft_id, created_at, json.dumps(payload)))
+        db.executemany("INSERT INTO package_draft_sources (draft_id, kind, pdf) VALUES (?, ?, ?)",
+                       ((draft_id, kind, data) for kind, data in sources.items()))
     return draft_id
 
 
@@ -37,9 +48,34 @@ def load(db_path: Path, draft_id: str) -> dict | None:
     with closing(_connect(db_path)) as db:
         row = db.execute("SELECT created_at, payload, run_id FROM package_drafts WHERE id = ?",
                          (draft_id,)).fetchone()
+        sources = [kind for (kind,) in db.execute(
+            "SELECT kind FROM package_draft_sources WHERE draft_id = ?", (draft_id,))]
     if row is None:
         return None
-    return {"id": draft_id, "created_at": row[0], "run_id": row[2], **json.loads(row[1])}
+    return {"id": draft_id, "created_at": row[0], "run_id": row[2], "source_kinds": sources, **json.loads(row[1])}
+
+
+def for_run(db_path: Path, run_id: str) -> tuple[str, dict[str, str]] | None:
+    """Map a finding's source label back to the original PDF in its draft."""
+    with closing(_connect(db_path)) as db:
+        row = db.execute("SELECT id, payload FROM package_drafts WHERE run_id = ?", (run_id,)).fetchone()
+        if row is None:
+            return None
+        draft_id, payload = row
+        kinds = db.execute("SELECT kind FROM package_draft_sources WHERE draft_id = ?", (draft_id,)).fetchall()
+    documents = json.loads(payload)["documents"]
+    names = {}
+    for (kind,) in kinds:
+        document = documents[kind]
+        names[f"{document['filename']} · {document['sha256'][:16]}"] = kind
+    return draft_id, names
+
+
+def source(db_path: Path, draft_id: str, kind: str) -> bytes | None:
+    with closing(_connect(db_path)) as db:
+        row = db.execute("SELECT pdf FROM package_draft_sources WHERE draft_id = ? AND kind = ?",
+                         (draft_id, kind)).fetchone()
+    return row[0] if row else None
 
 
 def set_run(db_path: Path, draft_id: str, run_id: str, included: list[str]) -> None:

@@ -1,5 +1,6 @@
 """API and review screen for normalized package audits."""
 
+from contextlib import closing
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from hashlib import sha256
@@ -7,6 +8,7 @@ import logging
 import os
 from pathlib import Path
 from typing import Annotated, Literal, get_args
+from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, HTTPException, Path as APIPath, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -15,11 +17,12 @@ from pydantic import ValidationError
 import pypdfium2 as pdfium
 
 from app import drafts
+from app.audit import render_box
 from app.auth import signed
 from app.drawing_notes import drawing_rows, read_notes
 from app.export import export_pdf, export_xlsx
-from app.ingestion import RECORD_TYPES, Kind, docling_blocks, grounded_records, table_records
-from app.package_models import AuditPackage, Segment
+from app.ingestion import DOC_LOCK, RECORD_TYPES, Kind, docling_blocks, grounded_records, table_records
+from app.package_models import AuditPackage, EvidenceRef, Segment
 from app.package_workflow import PackageWorkflow
 from app.ragflow import MAX_PDF, connect, deepdoc_blocks
 from app.regulations import Corpus, search
@@ -46,6 +49,7 @@ KIND_COLUMNS = {kind: [name for name in RECORD_TYPES[kind].model_fields if name 
 NO_ROWS = "No rows matched this input schema."
 OptionalPDF = Annotated[UploadFile | None, File()]
 Tolerance = Annotated[Decimal, Form(ge=0)]
+PRIVATE_RESPONSE = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
 
 
 def file_name(name: str | None) -> str:
@@ -105,7 +109,30 @@ def package_router(templates, db_path: Path) -> APIRouter:
             media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         name = f"dpr-audit-{run_id[:12]}.{extension}"
         return Response(content, media_type=media_type,
-                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+                        headers={**PRIVATE_RESPONSE, "Content-Disposition": f'attachment; filename="{name}"'})
+
+    @router.get("/api/audits/{run_id}/highlights/{finding}/{reference}.png")
+    def package_highlight(run_id: RunID, finding: Annotated[int, APIPath(ge=0)],
+                          reference: Annotated[int, APIPath(ge=0)]):
+        report = get_report(run_id)
+        draft_id, kinds = drafts.for_run(package_db, run_id) or (None, {})
+        try:
+            ref = EvidenceRef.model_validate(report["findings"][finding]["evidence"][reference])
+            if not draft_id or not ref.box or not ref.page:
+                raise ValueError("Evidence has no source position.")
+            data = drafts.source(package_db, draft_id, kinds[ref.document])
+            if data is None:
+                raise ValueError("Original PDF is unavailable.")
+            with DOC_LOCK, pdfium.PdfDocument(data) as document, closing(document[ref.page - 1]) as page:
+                left, top, right, bottom = ref.box
+                width, height = page.get_size()
+                if right > width or bottom > height:
+                    raise ValueError("Evidence is outside the page.")
+                png = render_box(page, (left, height - bottom, right, height - top),
+                                 scale=min(2, 1600 / max(width, height)))
+        except (IndexError, KeyError, ValueError, pdfium.PdfiumError) as exc:
+            raise HTTPException(404, "Source highlight not available.") from exc
+        return Response(png, media_type="image/png", headers=PRIVATE_RESPONSE)
 
     @router.get("/api/regulations/search")
     def search_clauses(query: str, as_of: date, scope: str):
@@ -295,7 +322,7 @@ def package_router(templates, db_path: Path) -> APIRouter:
             "settings": settings.model_dump(mode="json", include={
                 "name", "continuous_alignments", "tolerances", "applicable_on", "regulatory_scope"}),
             "documents": documents,
-        })
+        }, contents)
         return RedirectResponse(request.url_for("package_draft", draft_id=draft_id), status_code=303)
 
     @router.get("/package-audit/drafts/{draft_id}", response_class=HTMLResponse)
@@ -305,6 +332,17 @@ def package_router(templates, db_path: Path) -> APIRouter:
     @router.get("/api/drafts/{draft_id}")
     def read_draft(draft_id: RunID):
         return get_draft(draft_id)
+
+    @router.get("/api/drafts/{draft_id}/sources/{kind}.pdf")
+    def draft_source(draft_id: RunID, kind: Kind):
+        draft = get_draft(draft_id)
+        data = drafts.source(package_db, draft_id, kind)
+        if data is None:
+            raise HTTPException(404, "Original PDF is unavailable.")
+        name = quote(draft["documents"][kind]["filename"], safe="")
+        return Response(data, media_type="application/pdf", headers={
+            **PRIVATE_RESPONSE, "Content-Disposition": f"inline; filename*=UTF-8''{name}",
+        })
 
     @router.post("/package-audit/drafts/{draft_id}/audit")
     def audit_draft(request: Request, draft_id: RunID,
@@ -338,10 +376,12 @@ def package_router(templates, db_path: Path) -> APIRouter:
     def package_report(request: Request, run_id: RunID):
         report = get_report(run_id)
         results = {rule.id: [] for rule in RULES}
-        for item in report["findings"]:
-            results[item["rule_id"]].append(item)
+        for index, item in enumerate(report["findings"]):
+            results[item["rule_id"]].append({**item, "index": index})
+        draft_id, source_kinds = drafts.for_run(package_db, run_id) or (None, {})
         return templates.TemplateResponse(request=request, name="package.html", context={
             "report": report, "results": results, "rules": RULES, "decisions": DECISION_LABELS,
+            "draft_id": draft_id, "source_kinds": source_kinds,
         })
 
     @router.post("/package-audit/{run_id}/review")

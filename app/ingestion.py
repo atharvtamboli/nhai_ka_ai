@@ -21,6 +21,7 @@ RECORD_TYPES = {
     "reported_quantities": Quantity,
 }
 NUMBER_FIELDS = {"start_m", "end_m"}
+GROUPED_DECIMAL = re.compile(r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})(?:\.[0-9]+)?")
 DOC_LOCK = Lock()
 
 
@@ -107,6 +108,10 @@ def clean_values(values: dict[str, str]) -> dict:
             cleaned[field] = int(value)
         elif field.endswith("_m") and field not in NUMBER_FIELDS:
             cleaned[field] = re.sub(r"\s+m$", "", value, flags=re.IGNORECASE)
+        elif field in {"amount", "rate", "quantity"}:
+            if field != "quantity":
+                value = re.sub(r"^(?:INR\s+|₹\s*)", "", value, flags=re.IGNORECASE)
+            cleaned[field] = value.replace(",", "") if GROUPED_DECIMAL.fullmatch(value) else value
         else:
             cleaned[field] = value.casefold() if field == "kind" else value
     return cleaned
@@ -120,7 +125,8 @@ def _header(value: str) -> str:
             "chainage_from": "start_m", "from_chainage": "start_m", "chainage_to": "end_m",
             "to_chainage": "end_m", "carriageway_width": "carriageway_m", "shoulder_width": "shoulder_m",
             "segment_no": "segment_id", "item_no": "item_code", "qty": "quantity",
-            "amount_rs": "amount", "rate_rs": "rate"}.get(field, field)
+            "amount_rs": "amount", "rate_rs": "rate", "item_number": "item_code",
+            "unit_of_measure": "unit", "structure_type": "kind", "line_number": "line_id"}.get(field, field)
 
 
 def table_records(blocks: list[Block], kind: Kind) -> tuple[list, list[str]]:
@@ -129,22 +135,25 @@ def table_records(blocks: list[Block], kind: Kind) -> tuple[list, list[str]]:
     required = {name for name in columns if model.model_fields[name].is_required()}
     records, issues = [], []
     for block in blocks:
-        if not block.rows:
-            continue
-        headers = [_header(value) for value in block.rows[0]]
-        known = set(headers) & columns
-        if not required.issubset(known):
-            continue
-        if any(headers.count(name) != 1 for name in known):
-            issues.append("Table has duplicate input columns.")
-            continue
-        for index, row in enumerate(block.rows[1:], start=1):
+        headers = []
+        for index, row in enumerate(block.rows):
             if not any(value.strip() for value in row):
+                continue
+            candidate = [_header(value) for value in row]
+            known = set(candidate) & columns
+            if required.issubset(known):
+                if any(candidate.count(name) != 1 for name in known):
+                    issues.append("Table has duplicate input columns.")
+                    headers = []
+                else:
+                    headers = candidate
+                continue
+            if not headers:
                 continue
             if len(row) != len(headers):
                 issues.append(f"Table row {index} has an unexpected cell count.")
                 continue
-            values = clean_values({name: value for name, value in zip(headers, row) if name in known})
+            values = clean_values({name: value for name, value in zip(headers, row) if name in columns})
             row_refs = block.row_evidence[index] if block.row_evidence else block.evidence
             try:
                 records.append(model(**values, evidence=row_refs[:20]))

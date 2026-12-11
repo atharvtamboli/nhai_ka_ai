@@ -48,7 +48,16 @@
                   <strong>{{ row.status | replace("_", " ") | capitalize }}</strong>
                   {% if row.key %} · {{ row.key | join(" / ") }}{% endif %} · {{ row.message }}
                   {% for ref in row.evidence %}
-                    <div class="recorded">{{ ref.document }}{% if ref.page %} · p. {{ ref.page }}{% endif %}{% if ref.text %} · {{ ref.text }}{% endif %}</div>
+                    <div class="recorded">
+                      {{ ref.document }}{% if ref.page %} · p. {{ ref.page }}{% endif %}
+                      {% if draft_id and ref.document in source_kinds %}
+                        · <a href="{{ url_for('draft_source', draft_id=draft_id, kind=source_kinds[ref.document]) }}{% if ref.page %}#page={{ ref.page }}{% endif %}">Original PDF</a>
+                        {% if ref.page and ref.box %}
+                          · <a href="{{ url_for('package_highlight', run_id=report.id, finding=row.index, reference=loop.index0) }}">View highlight</a>
+                        {% endif %}
+                      {% endif %}
+                      {% if ref.text %} · {{ ref.text }}{% endif %}
+                    </div>
                   {% endfor %}
                 </li>
               {% endfor %}
@@ -118,7 +127,7 @@
         </fieldset>
         <details class="options">
           <summary>Reading and comparison settings</summary>
-          <label class="check"><input type="checkbox" name="ocr" value="true">
+          <label class="check"><input type="checkbox" name="ocr" value="true" checked>
             Read scanned pages with OCR (needs the Docling extras)</label>
           <label class="check"><input type="checkbox" name="use_langextract" value="true">
             Use the local language model when no table is found (needs LangExtract and Ollama)</label>

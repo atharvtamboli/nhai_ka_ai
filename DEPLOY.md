@@ -4,7 +4,7 @@ This page describes how to run MargDrishti AI on a server. The steps have not be
 
 ## Before you start
 
-- Use a host you are authorized to process DPR documents on. Uploaded PDFs are read in memory and discarded. Extracted rows, file names and review decisions are stored in SQLite files under `data/`.
+- Use a host you are authorized to process DPR documents on. Original PDFs, extracted rows, file names and review decisions are stored in SQLite under `data/`. Apply your DPR access and retention policy to the database and its backups.
 - Put the app behind a reverse proxy that terminates HTTPS. The app sets the `Secure` flag on the session cookie only when it sees an HTTPS request.
 - Run one process. Sign-in throttling is held in memory, and the stores are SQLite files.
 

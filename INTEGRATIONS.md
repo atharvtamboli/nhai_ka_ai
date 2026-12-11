@@ -35,3 +35,9 @@ Set `DPR_CORPUS_PATH` to a local JSON corpus of authorized clauses. Follow the s
    ```
 
 The command generates seven synthetic PDFs and uploads the scanned schedule to the configured dataset. It sends the other PDFs through the app's extraction API, verifies every extracted row, checks all 15 rules and the current synthetic clause, then reopens the audit and records a simulated reviewer decision. The report and both highlighted width sources go under `data/live/runs/`. Use a dataset dedicated to synthetic tests, since each run adds a document.
+
+## Extraction validation
+
+Set `DPR_TEST_DOCLING=1` and run `python -m pytest -q` after installing the development and extraction dependencies. The extraction tests include a born-digital table, an image-only scan, and a mixed three-page annex with reordered columns and an unrelated cover table. They check values, page numbers, and source boxes. The BOQ regression checks repeated headers and Indian digit grouping.
+
+The public NH-4A pilot used pages 14–16 of the executive summary and an image-only copy of page 15. Docling recovered the 14-row underpass table in both versions, including the sampled chainages and dimensions. The continuation on page 16 was grouped with nearby prose. The audit's typed rules cover bridges and culverts, so the VUP and LVUP table was checked at the extraction layer. A complete project package with paired schedules, drawings and BOQs is still needed to measure accuracy on real engineering findings. [NHAI NH-4A executive summary](https://nhai.gov.in/nhai/sites/default/files/tender/OtherDocuments/4_ExecutiveSummary.pdf)

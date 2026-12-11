@@ -79,11 +79,15 @@ def _find_evidence(
 
 
 def _render_highlight(page: pdfium.PdfPage, evidence: Evidence) -> bytes:
-    bitmap = page.render(scale=2)
+    return render_box(page, evidence.box)
+
+
+def render_box(page: pdfium.PdfPage, box: tuple[float, float, float, float], *, scale: float = 2) -> bytes:
+    bitmap = page.render(scale=scale)
     try:
         image = bitmap.to_pil().convert("RGBA")
         coordinates = bitmap.get_posconv(page)
-        left, bottom, right, top = evidence.box
+        left, bottom, right, top = box
         corners = [
             coordinates.to_bitmap(x, y)
             for x, y in [(left, bottom), (left, top), (right, bottom), (right, top)]

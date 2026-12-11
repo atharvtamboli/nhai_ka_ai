@@ -23,7 +23,7 @@ On Windows, use `.venv\Scripts\python`. The demo package is written to `artifact
 | 2 | As `bala`, open the home page | One width compared across two PDFs, with both source regions highlighted |
 | 3 | Open **Package audit**. Name the package. Add `schedule.pdf`, `drawing.pdf`, `boq_lines.pdf` and `boq_subtotals.pdf` to the matching inputs | Each input states the columns it expects |
 | 4 | Open **Reading and comparison settings** and enter `Main` under alignments that must have no gaps. Select **Read the PDFs** | The schedule uses headers such as `Chainage From`, which the reader maps to its own columns |
-| 5 | On the draft page, compare the rows with the PDFs | Each row cites its page and source text. The drawing rows come from labelled annotations on three cross-sections |
+| 5 | On the draft page, compare the rows with the PDFs | Page links open the original sources. The drawing rows come from labelled annotations on three cross-sections |
 | 6 | Tick **Include** on all four tables and select **Run the 15 checks**. If the Docling extras are installed, tables it read in full already show **Included** | Nothing read without Docling is audited until a person accepts it |
 | 7 | Expand the four failed checks | See the table below |
 | 8 | Expand an inconclusive check, such as **Bridge ID mismatch** | A missing input is reported as inconclusive. It is never reported as a pass |

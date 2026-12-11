@@ -1,5 +1,7 @@
 import json
 import os
+from contextlib import closing
+from decimal import Decimal
 from io import BytesIO
 
 from fastapi.testclient import TestClient
@@ -17,6 +19,23 @@ ROWS = [
     ["Main", "S01", "24+000", "24+500", "7.0", "2.0"],
 ]
 PDF = b"%PDF-1.7 synthetic HTTP fixture"
+
+
+def test_repeated_reordered_headers_and_indian_grouping():
+    ref = EvidenceRef(document="BOQ", page=2, box=(10, 20, 100, 50))
+    rows = [
+        ["Volume III • Bill of quantities"],
+        ["Section", "Line number", "Item no.", "Unit of measure", "Qty", "Rate (INR)", "Amount (INR)"],
+        ["Earthworks", "1", "E01", "m3", "1,250.0", "INR 100.00", "₹ 1,25,000.00"],
+        ["Section", "Item no.", "Line number", "Qty", "Unit of measure", "Amount (INR)", "Rate (INR)"],
+        ["Earthworks", "E02", "2", "1,00,000", "m3", "5,00,000.00", "5"],
+    ]
+    records, issues = table_records([Block("BOQ", [ref], rows)], "boq_lines")
+    assert not issues
+    assert [(row.item_code, row.line_id, row.quantity, row.amount) for row in records] == [
+        ("E01", "1", 1250, 125000), ("E02", "2", 100000, 500000),
+    ]
+    assert all(row.evidence == [ref] for row in records)
 
 
 def test_docling_table_maps_values_and_preserves_provenance():
@@ -121,6 +140,53 @@ def test_docling_runtime_extracts_a_synthetic_pdf_table(scan):
     assert issues == []
     assert [(row.segment_id, row.start_m) for row in records] == [("S01", 24000)]
     assert records[0].evidence[0].box is not None
+
+
+@pytest.mark.skipif(os.environ.get("DPR_TEST_DOCLING") != "1", reason="Requires Docling model weights")
+def test_docling_runtime_extracts_mixed_multipage_schedule():
+    import pypdfium2 as pdfium
+    from reportlab.lib import colors
+    from reportlab.pdfgen import canvas
+    from reportlab.platypus import Table, TableStyle
+
+    size = (1000, 500)
+    scanned = BytesIO()
+    digital = BytesIO()
+
+    def draw_table(page, data):
+        table = Table(data, colWidths=[150] * len(data[0]), rowHeights=36)
+        table.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
+                                   ("FONTSIZE", (0, 0), (-1, -1), 11),
+                                   ("GRID", (0, 0), (-1, -1), 1, colors.black)]))
+        _, height = table.wrapOn(page, *size)
+        table.drawOn(page, 36, 400 - height)
+
+    scan_page = canvas.Canvas(scanned, pagesize=size)
+    draw_table(scan_page, [ROWS[0], ["Main", "S02", "24+500", "25+000", "7.0", "2.0"]])
+    scan_page.save()
+    with pdfium.PdfDocument(scanned.getvalue()) as source, closing(source[0]) as page:
+        with closing(page.render(scale=3)) as bitmap:
+            raster = bitmap.to_pil().convert("RGB")
+
+    pdf = canvas.Canvas(digital, pagesize=size)
+    pdf.setFont("Helvetica-Bold", 22)
+    pdf.drawString(36, 430, "Detailed Project Report / Schedule annex")
+    draw_table(pdf, [["Volume", "Revision", "Section"], ["DPR", "A", "Road works"]])
+    pdf.showPage()
+    headers = ["Shoulder width (m)", "End chainage", "Alignment", "Segment ID", "Start chainage", "Carriageway width (m)"]
+    draw_table(pdf, [headers, ["2.0", "24+500", "Main", "S01", "24+000", "7.5"]])
+    pdf.showPage()
+    pdf.drawInlineImage(raster, 0, 0, *size)
+    pdf.save()
+
+    blocks = docling_blocks(digital.getvalue(), "annex.pdf", ocr=True)
+    records, issues = table_records(blocks, "schedule")
+    assert not issues
+    assert [(r.segment_id, r.start_m, r.carriageway_m) for r in records] == [
+        ("S01", 24000, Decimal("7.5")), ("S02", 24500, Decimal("7.0")),
+    ], [block.rows for block in blocks if block.rows]
+    assert [{ref.page for ref in record.evidence} for record in records] == [{2}, {3}]
+    assert all(any(ref.box for ref in record.evidence) for record in records)
 
 
 def test_extract_route_uses_configured_deepdoc_fallback(tmp_path, monkeypatch):

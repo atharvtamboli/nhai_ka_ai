@@ -34,7 +34,10 @@
               <h2 id="{{ kind }}-title">{{ label }}</h2>
               <p>{{ document.filename }} · {{ document.rows | length }}
                 {{ "row" if document.rows | length == 1 else "rows" }}
-                {% if document.adapters %} · read with {{ document.adapters | join(", ") }}{% endif %}</p>
+                {% if document.adapters %} · read with {{ document.adapters | join(", ") }}{% endif %}
+                {% if kind in draft.source_kinds %}
+                  · <a href="{{ url_for('draft_source', draft_id=draft.id, kind=kind) }}">Original PDF</a>
+                {% endif %}</p>
             </div>
             {% if not document.rows %}
               <span class="state left-out">No rows</span>
@@ -62,7 +65,15 @@
                   {% for row in document.rows %}
                     <tr>
                       {% for column in columns[kind] %}<td>{{ row[column] if row[column] is not none else "" }}</td>{% endfor %}
-                      <td class="recorded">{% for ref in row.evidence[:2] %}{% if ref.page %}p. {{ ref.page }}{% endif %}{% if ref.text %} · {{ ref.text | truncate(80) }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+                      <td class="recorded">
+                        {% for ref in row.evidence[:2] %}
+                          {% if ref.page and kind in draft.source_kinds %}
+                            <a href="{{ url_for('draft_source', draft_id=draft.id, kind=kind) }}#page={{ ref.page }}">p. {{ ref.page }}</a>
+                          {% elif ref.page %}p. {{ ref.page }}{% endif %}
+                          {% if ref.text %} · {{ ref.text | truncate(80) }}{% endif %}
+                          {% if not loop.last %}<br>{% endif %}
+                        {% endfor %}
+                      </td>
                     </tr>
                   {% endfor %}
                 </tbody>

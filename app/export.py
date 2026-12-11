@@ -151,7 +151,7 @@ def _text(value: object) -> str:
 
 
 def _table(rows: list[list], widths: list[float], *, header: bool = True) -> Table:
-    table = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
+    table = Table(rows, colWidths=widths, repeatRows=1 if header else 0, splitInRow=1)
     style = [
         ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#A7B8C5")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),

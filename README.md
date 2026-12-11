@@ -2,7 +2,7 @@
 
 MargDrishti AI is a proposed engineering review tool for National Highways Authority of India (NHAI) Detailed Project Reports (DPRs). A DPR package can describe the same road segment or structure across a narrative report, technical schedules, drawings and a Bill of Quantities (BOQ). Reviewers need to reconcile those sources and check the applicable engineering requirements before approving a finding.
 
-**Status** · The local width demo and 15-rule package audit are available. You can upload a package as PDFs, check the extracted rows, run the audit, record a review under a signed-in account, and download the report as PDF or Excel. Scanned documents, real IRC, MoRTH and NHAI clause text, and drawing geometry are not covered yet. See [What is not covered yet](#what-is-not-covered-yet). The broader platform is described in the [roadmap](ROADMAP.md).
+**Status** · The local width demo and 15-rule package audit are available. You can upload PDF tables, check the extracted rows against their original pages, run the audit, record a review under a signed-in account, and download a PDF or Excel report. Scanned tables require the optional extraction dependencies. See [extraction validation](INTEGRATIONS.md#extraction-validation) for the tested layouts and the public DPR sample.
 
 ## Run the width audit locally
 
@@ -64,9 +64,9 @@ Start the same app and open [Package audit](http://127.0.0.1:8000/package-audit)
 ### Audit your own PDFs
 
 1. On the Package audit page, name the package and add a PDF for each table you have: schedule segments, drawing segments, structures, BOQ lines, BOQ subtotals and reported quantities.
-2. Select **Read the PDFs**. The next page lists the rows read from each file, the page each row came from, and anything that could not be read.
+2. Select **Read the PDFs**. The draft lists extracted rows, links to the original pages, and flags any extraction issues. Install the optional extraction dependencies to use OCR, which is enabled by default in the upload form.
 3. Compare the rows with your documents. Tables that Docling read in full are included. Tick **Include** for any other table once you have checked it.
-4. Select **Run the 15 checks**, then record a decision on the report.
+4. Select **Run the 15 checks**. Open **Original PDF** to see a finding's source page and **View highlight** to see its source region when extraction found a box. Record a decision on the report.
 
 A table is read when its header row uses the column names shown under each input, such as `alignment`, `segment_id`, `start_m`, `end_m`, `carriageway_m` and `shoulder_m`. A few common variants are accepted, such as `Chainage From`, `Chainage To`, `Carriageway Width` and `Segment No`.
 
@@ -82,7 +82,7 @@ To try the flow without your own documents, run `.venv/bin/python scripts/make_d
 
 ### Export the report
 
-A report page links to **PDF report** and **Excel report**. Both carry the package name, run ID, ruleset, review decision, counts by rule, every finding with its message, and the document, page, box and quoted text of each piece of evidence. The Excel file has Summary, Findings, Evidence and Regulatory context sheets. Exports are produced on request and are not stored. The PDF uses a built-in font, so characters outside Western European text, such as ₹ or Devanagari, print as `?`. The Excel file keeps them.
+A report page links to **PDF report** and **Excel report**. Both include the package, review decision, counts by rule and finding messages. The PDF shows source excerpts for findings that need review. The workbook's Summary, Findings, Evidence and Regulatory context sheets include full source excerpts. The PDF uses a built-in font, so characters outside Western European text, such as ₹ or Devanagari, print as `?`. The Excel file keeps them.
 
 ### Use the API
 
@@ -94,7 +94,7 @@ For your own normalized package, use the OpenAPI UI at [the local API docs](http
 - Download a report at `GET /api/audits/{run_id}/export.pdf` or `export.xlsx`. Read the rows of an uploaded draft at `GET /api/drafts/{draft_id}`.
 - Treat `null` as an unavailable input and `[]` as a supplied, empty input. Mark continuous alignments explicitly. The default comparison tolerance is zero and can be set by the package owner.
 
-The single-worker local app saves package reports, review decisions and uploaded drafts in `data/reviews-packages.sqlite3`. Uploaded PDFs are read and then discarded. The draft keeps their file names, SHA-256 hashes and extracted rows. See [Upstream integrations](INTEGRATIONS.md) for optional providers and corpus setup, and [Deployment](DEPLOY.md) for running the app on a server.
+The single-worker local app saves package reports, review decisions, drafts and original PDFs in `data/reviews-packages.sqlite3`. Treat this database and its backups as private DPR data. See [Upstream integrations](INTEGRATIONS.md) for optional providers and corpus setup, and [Deployment](DEPLOY.md) for running the app on a server.
 
 Run the [live synthetic audit](INTEGRATIONS.md#run-the-live-synthetic-audit) to exercise PDF extraction, all 15 checks, the two width highlights, and the review workflow together.
 
@@ -110,10 +110,9 @@ The system uses an existing language model to extract and explain information. V
 
 ## What is not covered yet
 
-- **Scanned and complex DPRs.** Scans need Docling with OCR or RAGFlow DeepDoc. Neither has been measured against real DPR pages in this repository. The tests use synthetic PDFs.
+- **Complete real DPR validation.** The public NH-4A excerpt verifies OCR on a real table and shows a continuation that Docling grouped with adjacent prose. A complete real package with matching schedules, drawings and BOQs is still needed to verify engineering findings end to end.
 - **Real standards.** The clause corpus is fictional. Loading IRC, MoRTH or NHAI text needs licensed copies and an engineer to map each clause to a rule. Set `DPR_CORPUS_PATH` to a reviewed corpus file once you have one.
 - **Drawing geometry.** The app reads labelled text on born-digital drawings. It does not measure lines, follow dimension arrows, or read CAD files or scanned drawings.
-- **Source highlights for uploaded packages.** Evidence carries the page and box, but uploaded PDFs are not stored, so the report cannot show the highlighted region.
 - **Tables that span pages** without repeating their header, and headers that wrap onto two lines, are not read by the text-layer reader.
 
 ## Example finding
