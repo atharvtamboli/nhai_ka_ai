@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · MargDrishti AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/audit.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <div class="container brand">
+      <strong>MargDrishti AI</strong><span>DPR audit</span>
+    </div>
+  </header>
+  <main class="container narrow">
+    <h1>Sign in</h1>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if empty %}
+      <p class="summary">No accounts exist yet. Create the first one in a terminal at the project folder, then sign in here.</p>
+      <pre class="command">python -m app.auth create asha --roles admin</pre>
+    {% endif %}
+    <form class="section" action="{{ url_for('login') }}" method="post">
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="username">Account name</label>
+      <input id="username" name="username" maxlength="40" autocomplete="username" autofocus required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" maxlength="200" autocomplete="current-password" required>
+      <button>Sign in</button>
+    </form>
+  </main>
+</body>
+</html>

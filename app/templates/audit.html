@@ -11,6 +11,7 @@
     <div class="container brand">
       <strong>MargDrishti AI</strong>
       <a href="{{ url_for('package_home') }}">Package audit</a>
+      {% include '_account.html' %}
     </div>
   </header>
   <main class="container">
@@ -67,9 +68,17 @@
       <section class="section" id="review" aria-labelledby="review-title">
         <h2 id="review-title">Reviewer decision</h2>
         <div class="review-grid">
+          {% if not request.state.can("reviewer") %}
+          <p class="history hint">Recording a decision needs the reviewer role.</p>
+          {% else %}
           <form action="{{ url_for('submit_review', audit_id=audit.id) }}" method="post">
-            <label for="reviewer">Reviewer name</label>
-            <input id="reviewer" name="reviewer" maxlength="80" required>
+            {% if request.state.user %}
+              <input type="hidden" name="reviewer" value="{{ request.state.user.username }}">
+              <p class="hint">Recorded under your account, {{ request.state.user.username }}.</p>
+            {% else %}
+              <label for="reviewer">Reviewer name</label>
+              <input id="reviewer" name="reviewer" maxlength="80" required>
+            {% endif %}
             <label for="decision">Decision</label>
             <select id="decision" name="decision" required>
               <option value="">Select a decision</option>
@@ -81,6 +90,7 @@
             <textarea id="rationale" name="rationale" rows="3" maxlength="1000" required></textarea>
             <button type="submit">Save decision</button>
           </form>
+          {% endif %}
           <div class="history">
             <h3>Decision history</h3>
             {% if history %}

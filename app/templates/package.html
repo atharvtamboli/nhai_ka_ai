@@ -10,21 +10,37 @@
   <header class="masthead">
     <div class="container brand">
       <strong>MargDrishti AI</strong><span>DPR package audit</span>
+      {% include '_account.html' %}
     </div>
   </header>
   <main class="container">
-    <p class="context"><a href="{{ url_for('index') }}">Width audit</a></p>
+    <p class="context"><a href="{{ url_for('index') }}">Width audit</a>{% if report %} ·
+      <a href="{{ url_for('package_home') }}">New package audit</a>{% endif %}</p>
     {% if report %}
       <h1>{{ report.package }}</h1>
       <p class="summary">Review status · {{ decisions.get(report.status, "Pending review") }}</p>
-      <p class="summary"><a href="{{ url_for('read_audit', run_id=report.id) }}">Audit JSON</a></p>
+      <dl class="counts">
+        {% for status, label in (("fail", "Failed"), ("inconclusive", "Inconclusive"), ("pass", "Passed")) %}
+          <div class="count {{ status }}">
+            <dt>{{ label }}</dt>
+            <dd>{{ report.findings | selectattr("status", "equalto", status) | list | length }}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+      <p class="summary">
+        {% if request.state.can("exporter") %}
+          <a href="{{ url_for('export_audit', run_id=report.id, extension='pdf') }}">PDF report</a> ·
+          <a href="{{ url_for('export_audit', run_id=report.id, extension='xlsx') }}">Excel report</a> ·
+        {% endif %}
+        <a href="{{ url_for('read_audit', run_id=report.id) }}">Audit JSON</a>
+      </p>
       <section class="section" aria-labelledby="checks">
         <h2 id="checks">Validation results</h2>
         {% for rule in rules %}
           {% set rows = results[rule.id] %}
           {% set failures = rows | selectattr("status", "equalto", "fail") | list | length %}
           {% set unknown = rows | selectattr("status", "equalto", "inconclusive") | list | length %}
-          <details class="source rule-result">
+          <details class="source rule-result{{ ' has-fail' if failures else ' has-unknown' if unknown else '' }}">
             <summary>{{ rule.title }} · {{ failures }} failed · {{ unknown }} inconclusive</summary>
             <ul>
               {% for row in rows %}
@@ -52,10 +68,17 @@
             <p class="recorded">{{ report.review.reviewer }} · {{ report.review.recorded_at }}</p>
             <p class="rationale">{{ report.review.rationale }}</p>
           </div>
+        {% elif not request.state.can("reviewer") %}
+          <p class="history hint">Recording a decision needs the reviewer role.</p>
         {% else %}
           <form action="{{ url_for('package_review', run_id=report.id) }}" method="post">
-            <label for="reviewer">Reviewer name</label>
-            <input id="reviewer" name="reviewer" maxlength="80" required>
+            {% if request.state.user %}
+              <input type="hidden" name="reviewer" value="{{ request.state.user.username }}">
+              <p class="hint">Recorded under your account, {{ request.state.user.username }}.</p>
+            {% else %}
+              <label for="reviewer">Reviewer name</label>
+              <input id="reviewer" name="reviewer" maxlength="80" required>
+            {% endif %}
             <label for="decision">Decision</label>
             <select id="decision" name="decision" required>
               <option value="">Select a decision</option>
@@ -71,10 +94,62 @@
       </section>
     {% else %}
       <h1>Audit a DPR package</h1>
-      <p class="summary">Run 15 checks against the synthetic schedule, drawing, structure and BOQ records.</p>
-      <form class="section" action="{{ url_for('demo') }}" method="post">
-        <button>Run synthetic package</button>
+      <p class="summary">Upload the tables of a package as PDFs. The app reads their rows, shows them
+        to you for checking, then runs 15 checks across the documents.</p>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      {% if not request.state.can("uploader") %}
+        <p class="section hint">Starting an audit needs the uploader role.</p>
+      {% else %}
+      <form class="section" action="{{ url_for('upload_package') }}" method="post" enctype="multipart/form-data">
+        <label for="name">Package name</label>
+        <input id="name" name="name" maxlength="180" required>
+        <fieldset class="fields">
+          <legend>Source PDFs</legend>
+          <p class="hint">Add the ones you have, up to 20 MB each. A table is read when its header row
+            uses the column names listed under each input.</p>
+          {% for kind, label in kinds.items() %}
+            <div>
+              <label for="{{ kind }}">{{ label }}</label>
+              <input id="{{ kind }}" name="{{ kind }}" type="file" accept="application/pdf,.pdf"
+                     aria-describedby="{{ kind }}-columns">
+              <p class="hint" id="{{ kind }}-columns">{{ columns[kind] | join(", ") }}</p>
+            </div>
+          {% endfor %}
+        </fieldset>
+        <details class="options">
+          <summary>Reading and comparison settings</summary>
+          <label class="check"><input type="checkbox" name="ocr" value="true">
+            Read scanned pages with OCR (needs the Docling extras)</label>
+          <label class="check"><input type="checkbox" name="use_langextract" value="true">
+            Use the local language model when no table is found (needs LangExtract and Ollama)</label>
+          <label for="continuous_alignments">Alignments that must have no chainage gaps</label>
+          <input id="continuous_alignments" name="continuous_alignments" placeholder="Main, Service road">
+          <div class="fields four">
+            <div><label for="chainage_tolerance_m">Chainage tolerance, m</label>
+              <input id="chainage_tolerance_m" name="chainage_tolerance_m" type="number" min="0" step="1" value="0"></div>
+            <div><label for="dimension_tolerance_m">Dimension tolerance, m</label>
+              <input id="dimension_tolerance_m" name="dimension_tolerance_m" type="number" min="0" step="any" value="0"></div>
+            <div><label for="quantity_tolerance">Quantity tolerance</label>
+              <input id="quantity_tolerance" name="quantity_tolerance" type="number" min="0" step="any" value="0"></div>
+            <div><label for="money_tolerance">Amount tolerance</label>
+              <input id="money_tolerance" name="money_tolerance" type="number" min="0" step="any" value="0"></div>
+          </div>
+          <div class="fields two">
+            <div><label for="applicable_on">Standards in force on</label>
+              <input id="applicable_on" name="applicable_on" type="date"></div>
+            <div><label for="regulatory_scope">Regulatory scope</label>
+              <input id="regulatory_scope" name="regulatory_scope" maxlength="180"></div>
+          </div>
+          <p class="hint">Clause context appears only when both regulatory fields are set and a
+            clause corpus is configured.</p>
+        </details>
+        <button>Read the PDFs</button>
       </form>
+      <form class="section" action="{{ url_for('demo') }}" method="post">
+        <p class="hint">No documents to hand? Run the checks on the bundled synthetic package.</p>
+        <button class="secondary">Run synthetic package</button>
+      </form>
+      {% endif %}
     {% endif %}
   </main>
 </body>

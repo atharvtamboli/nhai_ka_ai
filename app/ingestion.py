@@ -116,7 +116,11 @@ def _header(value: str) -> str:
     field = re.sub(r"[^a-z0-9]+", "_", value.strip().casefold()).strip("_")
     return {"segment": "segment_id", "carriageway_width_m": "carriageway_m",
             "shoulder_width_m": "shoulder_m", "start_chainage": "start_m",
-            "end_chainage": "end_m", "amount_inr": "amount", "rate_inr": "rate"}.get(field, field)
+            "end_chainage": "end_m", "amount_inr": "amount", "rate_inr": "rate",
+            "chainage_from": "start_m", "from_chainage": "start_m", "chainage_to": "end_m",
+            "to_chainage": "end_m", "carriageway_width": "carriageway_m", "shoulder_width": "shoulder_m",
+            "segment_no": "segment_id", "item_no": "item_code", "qty": "quantity",
+            "amount_rs": "amount", "rate_rs": "rate"}.get(field, field)
 
 
 def table_records(blocks: list[Block], kind: Kind) -> tuple[list, list[str]]:

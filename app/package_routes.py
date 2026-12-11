@@ -1,32 +1,61 @@
 """API and review screen for normalized package audits."""
 
-from datetime import date
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from hashlib import sha256
 import logging
 import os
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, File, Form, HTTPException, Path as APIPath, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 import httpx
+from pydantic import ValidationError
+import pypdfium2 as pdfium
 
-from app.ingestion import Kind, docling_blocks, grounded_records, table_records
-from app.package_models import AuditPackage
+from app import drafts
+from app.auth import signed
+from app.drawing_notes import drawing_rows, read_notes
+from app.export import export_pdf, export_xlsx
+from app.ingestion import RECORD_TYPES, Kind, docling_blocks, grounded_records, table_records
+from app.package_models import AuditPackage, Segment
 from app.package_workflow import PackageWorkflow
 from app.ragflow import MAX_PDF, connect, deepdoc_blocks
 from app.regulations import Corpus, search
 from app.review import DECISION_LABELS, ReviewDecision
 from app.rules import RULES
+from app.text_tables import ADAPTER as TEXT_LAYER, text_layer_blocks
 
 DEMO = Path(__file__).resolve().parent / "demo"
 logger = logging.getLogger(__name__)
 RunID = Annotated[str, APIPath(pattern=r"^[a-f0-9]{32}$")]
+KIND_LABELS: dict[Kind, str] = {
+    "schedule": "Technical schedule segments",
+    "drawing": "Drawing segments",
+    "scheduled_structures": "Structure schedule",
+    "drawn_structures": "Structures on drawings",
+    "boq_lines": "BOQ lines",
+    "boq_subtotals": "BOQ subtotals",
+    "reported_quantities": "Reported quantities",
+}
+assert tuple(KIND_LABELS) == get_args(Kind)
+# The column headers each uploaded table must carry, in model order.
+KIND_COLUMNS = {kind: [name for name in RECORD_TYPES[kind].model_fields if name != "evidence"]
+                for kind in KIND_LABELS}
+NO_ROWS = "No rows matched this input schema."
+OptionalPDF = Annotated[UploadFile | None, File()]
+Tolerance = Annotated[Decimal, Form(ge=0)]
+
+
+def file_name(name: str | None) -> str:
+    return (name or "source.pdf").replace("\\", "/").split("/")[-1][:100] or "source.pdf"
 
 
 def package_router(templates, db_path: Path) -> APIRouter:
     router = APIRouter()
-    workflow = PackageWorkflow(db_path.with_name(f"{db_path.stem}-packages.sqlite3"))
+    package_db = db_path.with_name(f"{db_path.stem}-packages.sqlite3")
+    workflow = PackageWorkflow(package_db)
 
     def get_report(run_id: str) -> dict:
         report = workflow.get(run_id)
@@ -63,7 +92,20 @@ def package_router(templates, db_path: Path) -> APIRouter:
     @router.post("/api/audits/{run_id}/review")
     def review_audit(request: Request, run_id: RunID, review: ReviewDecision):
         same_origin(request)
-        return record(run_id, review)
+        return record(run_id, signed(request, review))
+
+    @router.get("/api/audits/{run_id}/export.{extension}")
+    def export_audit(run_id: RunID, extension: Literal["pdf", "xlsx"]):
+        report = get_report(run_id)
+        generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        if extension == "pdf":
+            content, media_type = export_pdf(report, generated_at), "application/pdf"
+        else:
+            content = export_xlsx(report, generated_at)
+            media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        name = f"dpr-audit-{run_id[:12]}.{extension}"
+        return Response(content, media_type=media_type,
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     @router.get("/api/regulations/search")
     def search_clauses(query: str, as_of: date, scope: str):
@@ -71,32 +113,33 @@ def package_router(templates, db_path: Path) -> APIRouter:
         return {"corpus": corpus.name if corpus else None,
                 "citations": search(corpus, query, as_of, scope) if corpus else []}
 
-    @router.post("/api/extract/{kind}")
-    def extract_records(
-        request: Request,
-        kind: Kind,
-        pdf: Annotated[UploadFile, File()],
-        ocr: Annotated[bool, Form()] = False,
-        use_langextract: Annotated[bool, Form()] = False,
-        ragflow_document: Annotated[str | None, Form()] = None,
-    ):
-        same_origin(request)
+    def read_pdf(pdf: UploadFile) -> bytes:
         data = pdf.file.read(MAX_PDF + 1)
         if len(data) > MAX_PDF:
             raise HTTPException(413, "PDF exceeds 20 MiB.")
         if not data.startswith(b"%PDF-"):
             raise HTTPException(422, "Upload a PDF.")
-        filename = (pdf.filename or "source.pdf").replace("\\", "/").split("/")[-1][:100]
-        name = f"{filename or 'source.pdf'} · {sha256(data).hexdigest()[:16]}"
-        used: list[Literal["docling", "deepdoc", "langextract"]] = []
+        return data
+
+    def extract(kind: Kind, data: bytes, filename: str | None, *, ocr: bool, use_langextract: bool,
+                ragflow_document: str | None, text_layer: bool = False) -> dict:
+        name = f"{file_name(filename)} · {sha256(data).hexdigest()[:16]}"
+        used: list[str] = []
         issues = []
         try:
             blocks = docling_blocks(data, name, ocr=ocr)
             used.append("docling")
         except ImportError as exc:
-            if not ragflow_document:
-                raise HTTPException(503, "Install requirements-extraction.txt to use Docling.") from exc
             blocks = []
+            if text_layer:
+                # Without Docling, read plain tables from the PDF's own text. Scans yield nothing.
+                try:
+                    blocks = text_layer_blocks(data, name, kind)
+                    used.append(TEXT_LAYER)
+                except pdfium.PdfiumError:
+                    issues.append("This PDF could not be read.")
+            elif not ragflow_document:
+                raise HTTPException(503, "Install requirements-extraction.txt to use Docling.") from exc
         except Exception:
             logger.exception("Docling conversion failed")
             blocks = []
@@ -131,16 +174,156 @@ def package_router(templates, db_path: Path) -> APIRouter:
             used.append("langextract")
             issues.extend(rejected)
         if not records and not issues:
-            issues.append("No rows matched this input schema.")
-        # Partial tables and model-extracted text remain drafts for human verification.
-        # Keep proposed rows visible, but leave the verified package field unset.
+            issues.append(NO_ROWS)
+        # Partial tables, model-extracted text and rows read without Docling remain drafts for
+        # human verification. Keep proposed rows visible, but leave the verified package field unset.
+        verified = records and not rejected and not {"langextract", TEXT_LAYER} & set(used)
         return {"field": kind, "candidate_rows": records, "issues": issues, "adapters": used,
-                "package_patch": {kind: records if records and not rejected and "langextract" not in used else None}}
+                "package_patch": {kind: records if verified else None}}
+
+    @router.post("/api/extract/{kind}")
+    def extract_records(
+        request: Request,
+        kind: Kind,
+        pdf: Annotated[UploadFile, File()],
+        ocr: Annotated[bool, Form()] = False,
+        use_langextract: Annotated[bool, Form()] = False,
+        ragflow_document: Annotated[str | None, Form()] = None,
+    ):
+        same_origin(request)
+        return extract(kind, read_pdf(pdf), pdf.filename, ocr=ocr, use_langextract=use_langextract,
+                       ragflow_document=ragflow_document)
+
+    def home(request: Request, error: str | None = None, status_code: int = 200):
+        return templates.TemplateResponse(
+            request=request, name="package.html", status_code=status_code,
+            context={"report": None, "error": error, "kinds": KIND_LABELS, "columns": KIND_COLUMNS})
+
+    def get_draft(draft_id: str) -> dict:
+        draft = drafts.load(package_db, draft_id)
+        if draft is None:
+            raise HTTPException(404, "Package draft not found.")
+        return draft
+
+    def draft_page(request: Request, draft: dict, error: str | None = None, status_code: int = 200):
+        return templates.TemplateResponse(
+            request=request, name="draft.html", status_code=status_code,
+            context={"draft": draft, "error": error, "kinds": KIND_LABELS, "columns": KIND_COLUMNS})
+
+    def read_drawing_notes(drawing: dict, schedule: dict, data: bytes) -> None:
+        """When a drawing holds no table, offer the widths annotated on it for the reviewer to check."""
+        try:
+            notes, issues = read_notes(data, f"{drawing['filename']} · {drawing['sha256'][:16]}")
+        except pdfium.PdfiumError:
+            drawing["issues"].append("The drawing text could not be read.")
+            return
+        rows, unassigned = drawing_rows(notes, [Segment.model_validate(row) for row in schedule["rows"]])
+        if rows:
+            drawing["issues"] = [issue for issue in drawing["issues"] if issue != NO_ROWS]
+            drawing["rows"] = [row.model_dump(mode="json") for row in rows]
+        if rows or issues or unassigned:
+            drawing["adapters"].append("annotations")
+            drawing["issues"].extend([*issues, *unassigned])
 
     @router.get("/package-audit", response_class=HTMLResponse)
     def package_home(request: Request):
-        return templates.TemplateResponse(request=request, name="package.html",
-                                          context={"report": None})
+        return home(request)
+
+    @router.post("/package-audit/upload")
+    def upload_package(
+        request: Request,
+        name: Annotated[str, Form()],
+        schedule: OptionalPDF = None,
+        drawing: OptionalPDF = None,
+        scheduled_structures: OptionalPDF = None,
+        drawn_structures: OptionalPDF = None,
+        boq_lines: OptionalPDF = None,
+        boq_subtotals: OptionalPDF = None,
+        reported_quantities: OptionalPDF = None,
+        ocr: Annotated[bool, Form()] = False,
+        use_langextract: Annotated[bool, Form()] = False,
+        continuous_alignments: Annotated[str, Form()] = "",
+        chainage_tolerance_m: Annotated[int, Form(ge=0)] = 0,
+        dimension_tolerance_m: Tolerance = Decimal("0"),
+        quantity_tolerance: Tolerance = Decimal("0"),
+        money_tolerance: Tolerance = Decimal("0"),
+        applicable_on: Annotated[str, Form()] = "",
+        regulatory_scope: Annotated[str, Form()] = "",
+    ):
+        same_origin(request)
+        files = dict(zip(KIND_LABELS, (schedule, drawing, scheduled_structures, drawn_structures,
+                                       boq_lines, boq_subtotals, reported_quantities)))
+        # A browser submits an empty part for every file input left blank.
+        uploads = {kind: pdf for kind, pdf in files.items() if pdf is not None and pdf.filename}
+        if not uploads:
+            return home(request, "Choose at least one PDF.", 422)
+        try:
+            settings = AuditPackage(
+                name=name,
+                continuous_alignments=[item for item in continuous_alignments.split(",") if item.strip()],
+                tolerances={"chainage_m": chainage_tolerance_m, "dimension_m": dimension_tolerance_m,
+                            "quantity": quantity_tolerance, "money": money_tolerance},
+                applicable_on=applicable_on.strip() or None,
+                regulatory_scope=regulatory_scope.strip() or None,
+            )
+        except ValidationError as exc:
+            fields = ", ".join(sorted({str(error["loc"][0]) for error in exc.errors()}))
+            return home(request, f"Check these package settings: {fields}.", 422)
+
+        documents, contents = {}, {}
+        for kind, pdf in uploads.items():
+            try:
+                data = contents[kind] = read_pdf(pdf)
+                result = extract(kind, data, pdf.filename, ocr=ocr, use_langextract=use_langextract,
+                                 ragflow_document=None, text_layer=True)
+            except HTTPException as exc:
+                return home(request, f"{KIND_LABELS[kind]}: {exc.detail}", exc.status_code)
+            documents[kind] = {
+                "filename": file_name(pdf.filename),
+                "sha256": sha256(data).hexdigest(),
+                "adapters": list(result["adapters"]),
+                "issues": list(result["issues"]),
+                "rows": [row.model_dump(mode="json") for row in result["candidate_rows"]],
+                # Clean table rows can be audited as they are. Partial tables, model-extracted
+                # text and drawing annotations need the reviewer to accept them first.
+                "verified": result["package_patch"][kind] is not None,
+            }
+        if ("drawing" in documents and not documents["drawing"]["rows"]
+                and documents.get("schedule", {}).get("rows")):
+            read_drawing_notes(documents["drawing"], documents["schedule"], contents["drawing"])
+        draft_id = drafts.save(package_db, {
+            "settings": settings.model_dump(mode="json", include={
+                "name", "continuous_alignments", "tolerances", "applicable_on", "regulatory_scope"}),
+            "documents": documents,
+        })
+        return RedirectResponse(request.url_for("package_draft", draft_id=draft_id), status_code=303)
+
+    @router.get("/package-audit/drafts/{draft_id}", response_class=HTMLResponse)
+    def package_draft(request: Request, draft_id: RunID):
+        return draft_page(request, get_draft(draft_id))
+
+    @router.get("/api/drafts/{draft_id}")
+    def read_draft(draft_id: RunID):
+        return get_draft(draft_id)
+
+    @router.post("/package-audit/drafts/{draft_id}/audit")
+    def audit_draft(request: Request, draft_id: RunID,
+                    include: Annotated[list[Kind] | None, Form()] = None):
+        same_origin(request)
+        # One audit per draft, even if the form is submitted twice.
+        with workflow.lock:
+            draft = get_draft(draft_id)
+            if draft["run_id"] is None:
+                accepted = set(include or ())
+                rows = {kind: document["rows"] for kind, document in draft["documents"].items()
+                        if document["rows"] and (document["verified"] or kind in accepted)}
+                if not rows:
+                    return draft_page(request, draft, "Include at least one table with extracted rows.", 422)
+                package = AuditPackage.model_validate({**draft["settings"], **rows})
+                draft["run_id"] = workflow.start(package, configured_corpus())["id"]
+                drafts.set_run(package_db, draft_id, draft["run_id"], sorted(rows))
+        return RedirectResponse(request.url_for("package_report", run_id=draft["run_id"]),
+                                status_code=303)
 
     @router.post("/package-audit/demo")
     def demo(request: Request):
@@ -164,7 +347,7 @@ def package_router(templates, db_path: Path) -> APIRouter:
     @router.post("/package-audit/{run_id}/review")
     def package_review(request: Request, run_id: RunID, review: Annotated[ReviewDecision, Form()]):
         same_origin(request)
-        record(run_id, review)
+        record(run_id, signed(request, review))
         return RedirectResponse(request.url_for("package_report", run_id=run_id), status_code=303)
 
     return router

@@ -23,6 +23,8 @@ The tests cover mismatching, matching, missing and ambiguous measurements, the e
 
 Package tests cover all 15 rules against matching and mismatching fixtures, saved reviews, clause versioning, and adapter contracts. To run the PDF integration tests, install `requirements-extraction.txt` alongside the test requirements and set `DPR_TEST_DOCLING=1` before running pytest. Docling needs its model artifacts. The Ollama and RAGFlow tests simulate the service responses locally.
 
+Upload, export, account and reader tests build their PDFs in memory with `tests/pdfs.py`. They cover the upload-to-audit flow with and without Docling, the reviewer's include step, PDF and Excel exports, each role's limits, the text-layer table reader, and drawing annotations. `create_app()` leaves sign-in off unless you pass `require_login=True`, so existing tests run without accounts. A new route that changes data must be added to `POLICY` in `app/auth.py`. Until then it needs the `admin` role, and `tests/test_auth.py` fails.
+
 Start with a small fixture that has readable statements of the expected values, page references and comparison outcome. Keep synthetic and redistributable fixtures under `tests/fixtures/`. Put authorized private input files under `data/private/` for local runs and generated material under `artifacts/`.
 
 ## Working conventions

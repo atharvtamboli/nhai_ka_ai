@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · MargDrishti AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/audit.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <div class="container brand">
+      <strong>MargDrishti AI</strong><span>DPR audit</span>
+      {% include '_account.html' %}
+    </div>
+  </header>
+  <main class="container narrow">
+    <h1>{{ title }}</h1>
+    <p class="summary">{{ message }}</p>
+    <p class="summary"><a href="{{ url_for('index') }}">Width audit</a> · <a href="{{ url_for('package_home') }}">Package audit</a></p>
+  </main>
+</body>
+</html>

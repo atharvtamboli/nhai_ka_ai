@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check extracted rows · MargDrishti AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/audit.css') }}">
+</head>
+<body>
+  <header class="masthead">
+    <div class="container brand">
+      <strong>MargDrishti AI</strong><span>DPR package audit</span>
+      {% include '_account.html' %}
+    </div>
+  </header>
+  <main class="container">
+    <p class="context"><a href="{{ url_for('package_home') }}">Package audit</a></p>
+    <h1>{{ draft.settings.name }}</h1>
+    {% if draft.run_id %}
+      <p class="summary">These rows were audited.
+        <a href="{{ url_for('package_report', run_id=draft.run_id) }}">Open the audit report</a>.</p>
+    {% else %}
+      <p class="summary">Compare the rows below with your PDFs before running the checks. Tables read
+        in full are included. Tables read in part, or by a method that needs checking, are left out
+        until you include them.</p>
+    {% endif %}
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form class="plain section" action="{{ url_for('audit_draft', draft_id=draft.id) }}" method="post">
+      {% for kind, label in kinds.items() if kind in draft.documents %}
+        {% set document = draft.documents[kind] %}
+        <section class="source extracted" aria-labelledby="{{ kind }}-title">
+          <div class="source-header">
+            <div>
+              <h2 id="{{ kind }}-title">{{ label }}</h2>
+              <p>{{ document.filename }} · {{ document.rows | length }}
+                {{ "row" if document.rows | length == 1 else "rows" }}
+                {% if document.adapters %} · read with {{ document.adapters | join(", ") }}{% endif %}</p>
+            </div>
+            {% if not document.rows %}
+              <span class="state left-out">No rows</span>
+            {% elif document.verified or kind in draft.included %}
+              <span class="state ready">Included</span>
+            {% elif draft.run_id %}
+              <span class="state left-out">Left out</span>
+            {% else %}
+              <label class="check"><input type="checkbox" name="include" value="{{ kind }}">
+                Include. I compared these rows with the source.</label>
+            {% endif %}
+          </div>
+          {% if document.issues %}
+            <ul class="issues">
+              {% for issue in document.issues %}<li>{{ issue }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+          {% if document.rows %}
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>{% for column in columns[kind] %}<th scope="col">{{ column }}</th>{% endfor %}<th scope="col">Source</th></tr>
+                </thead>
+                <tbody>
+                  {% for row in document.rows %}
+                    <tr>
+                      {% for column in columns[kind] %}<td>{{ row[column] if row[column] is not none else "" }}</td>{% endfor %}
+                      <td class="recorded">{% for ref in row.evidence[:2] %}{% if ref.page %}p. {{ ref.page }}{% endif %}{% if ref.text %} · {{ ref.text | truncate(80) }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        </section>
+      {% endfor %}
+      {% if not draft.run_id %}
+        {% if request.state.can("uploader") %}
+          <button>Run the 15 checks</button>
+        {% else %}
+          <p class="hint">Running the checks needs the uploader role.</p>
+        {% endif %}
+      {% endif %}
+    </form>
+    <p class="summary"><a href="{{ url_for('read_draft', draft_id=draft.id) }}">Extracted rows as JSON</a></p>
+  </main>
+</body>
+</html>

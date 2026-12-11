@@ -1,0 +1,6 @@
+{% if request.state.user %}
+  <form class="account" action="{{ url_for('logout') }}" method="post">
+    <span>{{ request.state.user.username }} · {{ request.state.user.roles | sort | join(", ") }}</span>
+    <button>Sign out</button>
+  </form>
+{% endif %}
