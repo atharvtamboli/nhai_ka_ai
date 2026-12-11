@@ -79,6 +79,8 @@ def test_langextract_runtime_keeps_only_exact_source_matches(monkeypatch):
     def ollama(url, *, json, **kwargs):
         assert url == "http://127.0.0.1:11434/api/generate"
         assert json["model"] == "test-model"
+        assert json["options"]["temperature"] == 0.0
+        assert "Drawing notes" not in json["prompt"]
         return response
 
     response = requests.Response()
@@ -87,7 +89,8 @@ def test_langextract_runtime_keeps_only_exact_source_matches(monkeypatch):
     response._content = json.dumps({"done": True, "response": json.dumps(output)}).encode()
     monkeypatch.setattr(requests, "post", ollama)
     ref = EvidenceRef(document="schedule.pdf", page=1)
-    records, issues = grounded_records([Block(row, [ref])], "schedule", model_id="test-model")
+    records, issues = grounded_records([Block("Drawing notes", []), Block(row, [ref])],
+                                       "schedule", model_id="test-model")
     assert [record.segment_id for record in records] == ["S01"]
     assert records[0].evidence[0].text == row
     assert any("exact source grounding" in issue for issue in issues)

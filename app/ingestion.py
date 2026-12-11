@@ -172,7 +172,7 @@ def grounded_records(blocks: list[Block], kind: Kind, *, model_id: str) -> tuple
     )
     records, issues = [], []
     for block in blocks:
-        if not block.text.strip():
+        if ":" not in block.text:
             continue
         annotated = lx.extract(
             text_or_documents=block.text,
@@ -181,6 +181,7 @@ def grounded_records(blocks: list[Block], kind: Kind, *, model_id: str) -> tuple
             examples=examples,
             show_progress=False,
             config=config,
+            temperature=0.0,
             use_schema_constraints=False,
         )
         for item in annotated.extractions or []:

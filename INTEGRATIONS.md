@@ -21,13 +21,13 @@ Set `DPR_CORPUS_PATH` to a local JSON corpus of authorized clauses. Follow the s
 
 ## Run the live synthetic audit
 
-1. Start Ollama at `127.0.0.1:11434` and run `ollama pull qwen2.5:1.5b`. Pull `nomic-embed-text` on the Ollama instance used by RAGFlow if you want to keep embeddings local.
-2. Start RAGFlow using its [Docker Compose setup](https://ragflow.io/docs/). Use the `v1.1.0` release and a private dataset with the General parser and DeepDoc PDF extraction. Set the dataset's embedding model to `nomic-embed-text` or another configured model. For a shared Compose network, the Ollama provider URL is typically `http://ollama:11434`. Create a RAGFlow API key and copy the dataset ID.
+1. Start Ollama at `127.0.0.1:11434` and run `ollama pull qwen2.5:0.5b`. Pull `nomic-embed-text` on the Ollama instance used by RAGFlow if you want to keep embeddings local.
+2. Start RAGFlow `v1.1.0` using its [Docker Compose setup](https://ragflow.io/docs/). The local smoke test uses the Infinity document engine (`DOC_ENGINE=infinity`). Create a private dataset with the General parser and DeepDoc PDF extraction. Set the dataset's embedding model to `nomic-embed-text` or another configured model. For a shared Compose network, the Ollama provider URL is typically `http://ollama:11434`. Create a RAGFlow API key and copy the dataset ID.
 3. Install both sets of dependencies and run the check. This PowerShell example uses a RAGFlow HTTP endpoint published on the same machine. Use `export` to set the same environment variables on macOS or Linux.
 
    ```powershell
    python -m pip install -r requirements-dev.txt -r requirements-extraction.txt
-   $env:DPR_OLLAMA_MODEL = 'qwen2.5:1.5b'
+   $env:DPR_OLLAMA_MODEL = 'qwen2.5:0.5b'
    $env:DPR_RAGFLOW_URL = 'http://127.0.0.1:9388'
    $env:DPR_RAGFLOW_DATASET = '<private synthetic dataset ID>'
    $env:DPR_RAGFLOW_TOKEN = '<RAGFlow API key>'

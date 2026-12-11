@@ -51,6 +51,9 @@ def synthetic_pdf(kind, rows):
             ("FONTSIZE", (0, 0), (-1, -1), 11),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ]))
+        if kind == "schedule":
+            table.setStyle(TableStyle([("FONTNAME", (0, 1), (-1, -1), "Helvetica-Bold"),
+                                       ("FONTSIZE", (0, 1), (-1, -1), 14)]))
         _, height = table.wrapOn(pdf, page_width, page_height)
         table.drawOn(pdf, 36, 407 - height)
     pdf.save()
@@ -83,10 +86,10 @@ def parse_schedule(client, dataset, file_name, pdf):
     while monotonic() < deadline:
         result = ragflow_data(client.get(documents, params={"id": document_id}))
         (document,) = result["docs"]
-        status = document["run"]
-        if status in {"DONE", "3", 3}:
+        status = document.get("ingestion_status", document.get("run"))
+        if status in {"COMPLETED", "DONE", "3", 3}:
             return document_id
-        if status in {"FAIL", "CANCEL", "4", "2", 4, 2}:
+        if status in {"FAILED", "FAIL", "CANCELED", "CANCELLED", "CANCEL", "4", "2", 4, 2}:
             raise RuntimeError(f"RAGFlow parsing stopped: {document.get('progress_msg')}")
         sleep(3)
     raise TimeoutError(f"RAGFlow did not finish parsing {document_id}")
